@@ -71,6 +71,13 @@ for s in range(200):
     bad_jo += any(len({x["jo"] for x in c[i:i + 5]}) != 5 for i in range(0, 20, 5))
     tails.update(n[5] for n in nums)
 check("연금 번호 6자리", bad_fmt == 0, bad_fmt)
+rep = sum(L.looks_repetitive([int(ch) for ch in x["num"]])
+          for s in range(200) for x in L.generate_pension(20, np.random.default_rng(s)))
+check("연금 반복 숫자 번호(같은 숫자 3개↑·3연속) 없음", rep == 0, rep)
+pos = np.array([[int(ch) for ch in x["num"]] for s in range(300) for x in L.generate_pension(20, np.random.default_rng(s))])
+share = [np.bincount(pos[:, i], minlength=10).max() / len(pos) for i in range(6)]
+check(f"연금 자리별 숫자 최다 비중 ≤ 11.5% (실제 {max(share) * 100:.1f}%) — 필터가 숫자를 편중시키지 않음",
+      max(share) <= 0.115)
 check("연금 10순위 단위로 끝자리 0~9 전부", bad_tail == 0, bad_tail)
 check("연금 끝 2자리 20개 모두 다름", bad_last2 == 0, bad_last2)
 check("연금 5순위 단위로 조 1~5 전부", bad_jo == 0, bad_jo)

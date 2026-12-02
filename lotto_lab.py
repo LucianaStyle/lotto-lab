@@ -298,6 +298,13 @@ def generate_random(rng: np.random.Generator, n_sets: int = 5) -> list[tuple]:
 
 # ──────────────────────────────── 연금 엔진 v2 ────────────────────────────────
 
+def looks_repetitive(digits) -> bool:
+    """같은 숫자 3개 이상(예: 948444) 또는 같은 숫자 3연속(예: 007776)."""
+    if max(Counter(digits).values()) >= 3:
+        return True
+    return any(digits[k] == digits[k + 1] == digits[k + 2] for k in range(len(digits) - 2))
+
+
 def generate_pension(n: int = PENSION_N, rng: np.random.Generator | None = None) -> list[dict]:
     """품절 대비 순위 후보 n개.
 
@@ -306,7 +313,12 @@ def generate_pension(n: int = PENSION_N, rng: np.random.Generator | None = None)
       - 10순위 단위로 끝자리 0~9를 한 번씩 → 앞에서 N장(≤10)을 사면 끝자리가 겹치지 않는다
       - 끝 2자리는 전 후보가 서로 다름 → 6등 이상 확률 = 산 장수 × 1%
       - 조는 5순위 단위로 1~5조 한 번씩 → 한 조가 통째로 매진돼도 대안이 남는다
-    (v1은 자리별 '미달빈도' 점수 정렬로 끝자리 4가 후보의 64%를 차지했다.)"""
+    (v1은 자리별 '미달빈도' 점수 정렬로 끝자리 4가 후보의 64%를 차지했다.)
+
+    2026-12 추가 — 반복 숫자 제외(looks_repetitive): 같은 숫자 3개 이상·3연속 반복 번호는 뽑지 않는다.
+    당첨 확률은 어느 번호나 같고(실제 당첨번호의 16%가 이런 모양, 이론 15.8%) 연금은 나눠 갖지도 않아
+    손익은 0이다. "같은 숫자만 많다"는 체감 때문에 넣은 보기 좋은 필터일 뿐이며, 숫자 0~9에 대칭이라
+    끝자리 분산 규칙과 자리별 균등성은 그대로 유지된다."""
     rng = rng or np.random.default_rng()
     tails: list[int] = []
     while len(tails) < n:
@@ -319,6 +331,8 @@ def generate_pension(n: int = PENSION_N, rng: np.random.Generator | None = None)
         while True:
             head = [int(v) for v in rng.integers(0, 10, 5)]
             last2 = (head[4], tails[i])
+            if looks_repetitive(head + [tails[i]]):
+                continue
             if last2 not in used2 or len(used2) >= 100:
                 break
         used2.add(last2)
