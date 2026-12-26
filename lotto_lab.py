@@ -251,15 +251,62 @@ def is_pattern(c) -> bool:
     return best >= 4
 
 
+def generate_wide(w: np.ndarray, n_sets: int, rng: np.random.Generator, hist: frozenset, last: tuple) -> list[tuple]:
+    """6세트 이상: 45개 번호를 고르게 돌려쓰고 세트끼리 겹치는 번호를 최소화한다.
+
+    세트가 겹칠수록 같은 추첨에서 함께 맞아 '한 장이라도 5등↑' 확률이 줄어든다.
+    10세트 전수 계산: 5세트 블록 2벌 22.0% → 최소 겹침 23.0% (상한 23.8%)."""
+    base, rem = divmod(6 * n_sets, 45)
+    raw = np.array([(hi - lo + 1) * rem / 45 for lo, hi in RANGES])
+    quota = np.floor(raw + 1e-9).astype(int)
+    frac = np.clip(raw - quota, 0, None)
+    if rem - quota.sum():
+        quota[rng.choice(len(RANGES), rem - quota.sum(), replace=False, p=frac / frac.sum())] += 1
+    pool = list(range(1, 46)) * base
+    for (lo, hi), cnt in zip(RANGES, quota):
+        nums = np.arange(lo, hi + 1)
+        pool += [int(v) for v in rng.choice(nums, cnt, replace=False, p=w[nums - 1] / w[nums - 1].sum())]
+
+    def bad(s):
+        return (is_pattern(s) or tuple(sorted(s)) in hist or len(set(s) & set(last)) >= 4
+                or len({(v - 1) // 10 for v in s}) < 3)
+
+    def cost(sets, i):   # 세트 i가 유발하는 비용: 세트 안 중복 > 나쁜 모양 > 겹침 제곱
+        s = set(sets[i])
+        return (1000 * (6 - len(s)) + 50 * bad(sets[i])
+                + sum(len(s & set(t)) ** 2 for k, t in enumerate(sets) if k != i))
+
+    best, best_total = None, np.inf
+    for _ in range(4):
+        perm = [int(v) for v in rng.permutation(pool)]
+        sets = [perm[i * 6:(i + 1) * 6] for i in range(n_sets)]
+        for _ in range(2500):
+            i, j = (int(v) for v in rng.choice(n_sets, 2, replace=False))
+            a, b = (int(v) for v in rng.integers(0, 6, 2))
+            before = cost(sets, i) + cost(sets, j)
+            sets[i][a], sets[j][b] = sets[j][b], sets[i][a]
+            if cost(sets, i) + cost(sets, j) > before:
+                sets[i][a], sets[j][b] = sets[j][b], sets[i][a]
+        total = sum(cost(sets, i) for i in range(n_sets))
+        if total < best_total:
+            best, best_total = [tuple(sorted(s)) for s in sets], total
+    if any(len(set(s)) != 6 or bad(s) for s in best):
+        return generate_wide(w, n_sets, rng, hist, last)
+    return best
+
+
 def generate_lotto(beta: np.ndarray, n_sets: int = 5, strength: float = STRENGTH_DEFAULT,
                    rng: np.random.Generator | None = None, hist: frozenset = frozenset(),
                    last: tuple = ()) -> list[tuple]:
-    """5세트(30개 번호) 단위 블록마다 번호를 겹치지 않게, 구간 비율대로 뽑는다.
+    """5세트(30개 번호)까지는 번호를 겹치지 않게, 구간 비율대로 뽑는다. 6세트 이상은 generate_wide.
+    5세트 전수 계산: 주당 5등↑ 11.868% — 겹침이 전혀 없을 때의 상한 11.92%의 99.6%라 더 올릴 구조가 없다.
     구간 안에서는 인기 번호일수록 덜 뽑히게(가중치 exp(-strength·z)) 해서 분할을 피한다.
     30개를 6개씩 나누는 여러 방법 중 패턴·역대 1등 조합을 피하면서 분할위험 합이 최소인 것을 쓴다."""
     rng = rng or np.random.default_rng()
     z = (beta - beta.mean()) / (beta.std() + 1e-12)
     w = np.exp(-strength * z)
+    if n_sets > 5:
+        return generate_wide(w, n_sets, rng, hist, last)
     out: list[tuple] = []
     while len(out) < n_sets:
         k = min(5, n_sets - len(out))

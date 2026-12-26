@@ -58,6 +58,16 @@ share = [sum(cnt[n] for n in range(lo, hi + 1)) / len(allnums) / ((hi - lo + 1) 
 check(f"로또 구간 비중 0.95~1.05 (실제 {min(share):.2f}~{max(share):.2f})", min(share) >= 0.95 and max(share) <= 1.05)
 n10 = [len(L.generate_lotto(beta, 10, 0.5, rng, hist, last)) for _ in range(3)]
 check("로또 10세트 요청도 처리", n10 == [10, 10, 10], n10)
+draws = np.zeros((200_000, 46), np.uint8)
+np.put_along_axis(draws, np.random.default_rng(0).random((200_000, 45)).argpartition(6, 1)[:, :6] + 1, 1, 1)
+for k, blocks in ((7, 0), (10, 22.04)):
+    tk = [L.generate_lotto(beta, k, 0.5, rng, hist, last) for _ in range(5)]
+    ov = max(len(set(a) & set(b)) for t in tk for i, a in enumerate(t) for b in t[:i])
+    use = [Counter(n for s in t for n in s) for t in tk]
+    even = all(max(u.values()) - min(u.get(n, 0) for n in range(1, 46)) <= 1 for u in use)
+    p = np.mean([np.max([draws[:, list(s)].sum(1) for s in t], 0).__ge__(3).mean() for t in tk]) * 100
+    check(f"로또 {k}세트: 번호 고르게 사용·세트 간 겹침 ≤2 (실제 {ov}), 주당 5등↑ {p:.1f}%",
+          even and ov <= (0 if k == 7 else 2) and p > blocks + 0.3)
 
 # ── 연금: 끝자리 분산 ──
 bad_tail = bad_last2 = bad_jo = bad_fmt = 0

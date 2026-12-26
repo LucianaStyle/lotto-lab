@@ -25,7 +25,7 @@
 python lotto_lab.py              # 갱신 + 추천(이미 있으면 유지) + 채점 + 리포트
 python lotto_lab.py --no-fetch   # 저장 데이터로 추천·리포트만
 python lotto_lab.py --strength 1 # 분할 회피 강도 (0=무작위 ~ 2, 기본 0.5)
-python lotto_lab.py --sets 10    # 로또 10세트 (5세트 단위로 번호 중복 없음)
+python lotto_lab.py --sets 10    # 로또 10세트 (6세트 이상은 45개를 고르게 쓰고 세트 간 겹침 최소화)
 python lotto_lab.py --pension 30 # 연금 후보 30순위
 python tools/check_engine.py     # 엔진 불변 조건 검사
 python tools/backtest.py         # 백테스트 (약 3분)
